@@ -1,22 +1,18 @@
 cmake_minimum_required(VERSION 3.16)
 
-# 1. 检查并设置 ESP_MATTER_PATH 路径
+# 1. 检查 ESP_MATTER_PATH 环境变量
 if(NOT DEFINED ENV{ESP_MATTER_PATH})
     message(FATAL_ERROR "Please set ESP_MATTER_PATH environment variable")
 endif()
 set(ESP_MATTER_PATH $ENV{ESP_MATTER_PATH})
 
-# 2. 必须在 include project.cmake 之前，把 esp_matter 以及 chip 的路径补全
-set(EXTRA_COMPONENT_DIRS
-    "${CMAKE_CURRENT_LIST_DIR}/src"
-    "${ESP_MATTER_PATH}/components"
-    "${ESP_MATTER_PATH}/connectedhomeip/connectedhomeip/config/esp32/components"
-)
+# 2. 告诉 ESP-Matter 使用框架自带的默认 zap-generated 路径
+set(ZAP_GENERATED_PATH "${ESP_MATTER_PATH}/components/esp_matter/zap_common")
 
-# 3. 引入 ESP-IDF 核心构建框架
-include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+# 3. 指定源码组件目录 src
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/src")
 
-# 4. 引入 ESP-Matter 的构建扩展
-include(${ESP_MATTER_PATH}/cmake/esp_matter.cmake)
+# 4. 引入 ESP-Matter 官方示例项目入口
+include(${ESP_MATTER_PATH}/cmake/sample_project.cmake)
 
 project(cradle-matter)
