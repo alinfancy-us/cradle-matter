@@ -42,9 +42,10 @@ jobs:
           load: true
           tags: cradle-matter-builder:latest
 
-      # 3. 指定确切路径编译 Occupancy Sensor 固件
+      # 3. 进入确切存在的 light 例程编译固件
       - name: Compile ESP32-C6 Matter Application
         run: |
+          mkdir -p build_output
           docker run --rm \
             -v ${{ github.workspace }}/.ccache:/root/.cache/ccache \
             -v ${{ github.workspace }}/build_output:/output \
@@ -53,7 +54,7 @@ jobs:
               source \$ESP_MATTER_PATH/export.sh && \
               export CCACHE_DIR=/root/.cache/ccache && \
               export IDF_CCACHE_ENABLE=1 && \
-              cd \$ESP_MATTER_PATH/examples/occupancy_sensor && \
+              cd \$ESP_MATTER_PATH/examples/light && \
               idf.py set-target esp32c6 && \
               idf.py build -- -j2 && \
               cp build/*.bin /output/ && \
