@@ -38,7 +38,10 @@ jobs:
           docker run --rm cradle-matter-builder:latest /bin/bash -c "
             source \$IDF_PATH/export.sh && \
             source \$ESP_MATTER_PATH/export.sh && \
-            cd \$ESP_MATTER_PATH/examples/occupancy_sensor && \
+            # 自动寻找 occupancy_sensor 或 light 示例路径并进入
+            EXAMPLE_PATH=\$(find \$ESP_MATTER_PATH/examples -maxdepth 2 -type d -name 'occupancy_sensor' -o -name 'light' | head -n 1) && \
+            echo \"Found example path: \$EXAMPLE_PATH\" && \
+            cd \$EXAMPLE_PATH && \
             idf.py set-target esp32c6 && \
             idf.py build
           "
