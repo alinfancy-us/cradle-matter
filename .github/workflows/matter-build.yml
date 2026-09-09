@@ -1,0 +1,32 @@
+name: Matter Device Build Pipeline
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-docker-and-app:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive' # 若后续引入 Project CHIP 作为 git submodule
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./docker/Dockerfile.matter
+          load: true
+          tags: cradle-matter-builder:latest
+
+      - name: Verify Environment inside Docker Container
+        run: |
+          docker run --rm cradle-matter-builder:latest gcc --version
