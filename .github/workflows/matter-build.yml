@@ -14,23 +14,18 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 1. 3秒极速清理 + 配置 4GB Swap 防止 OOM
-      - name: Fast Free Disk Space & Setup Swap
-        run: |
-          # 1. 安全删除已存在的 swapfile，避免 Text file busy
-          sudo swapoff /swapfile 2>/dev/null || true
-          sudo rm -f /swapfile
+      # 1. 使用官方深度清理，彻底打通 30GB+ 空间并配置 Swap
+      - name: Free Disk Space (Ubuntu)
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
 
-          # 2. 瞬间释放最占空间的两个 Android 和 Dotnet 库
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
-
-          # 3. 重新创建 4GB 虚拟内存防止编译链接爆内存
-          sudo fallocate -l 4G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=4096
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
-
-      # 2. 挂载持久化 ccache 缓存（加速 C++ 编译）
+      # 2. 挂载持久化 ccache 缓存
       - name: Setup ccache
         uses: actions/cache@v4
         with:
@@ -43,7 +38,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # 4. 构建 Docker 镜像并使用 gha 镜像层缓存（加速 Docker 构建）
+      # 4. 构建 Docker 镜像并开启 gha 镜像层缓存
       - name: Build Docker Builder
         uses: docker/build-push-action@v5
         with:
