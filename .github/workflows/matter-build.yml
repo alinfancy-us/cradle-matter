@@ -25,7 +25,7 @@ jobs:
           large-packages: true
           swap-storage: true
 
-      # 2. 构建 Docker 镜像
+      # 2. 构建本地 Docker 镜像包
       - name: Build Docker Builder
         uses: docker/build-push-action@v5
         with:
@@ -34,7 +34,7 @@ jobs:
           load: true
           tags: cradle-matter-builder:latest
 
-      # 3. 进入挂载的项目工程根目录进行编译
+      # 3. 进入挂载的项目工程根目录编译，并配置 Git 信任目录
       - name: Compile Cradle Matter Application
         run: |
           mkdir -p build_output
@@ -43,6 +43,7 @@ jobs:
             -v ${{ github.workspace }}/build_output:/output \
             -w /workspace \
             cradle-matter-builder:latest /bin/bash -c "
+              git config --global --add safe.directory /workspace && \
               source \$IDF_PATH/export.sh && \
               source \$ESP_MATTER_PATH/export.sh && \
               cd /workspace && \
@@ -53,7 +54,7 @@ jobs:
               cp build/partition_table/partition-table.bin /output/
             "
 
-      # 4. 上传固件产物
+      # 4. 上传固件产物供下载
       - name: Upload Firmware Binaries
         uses: actions/upload-artifact@v4
         with:
