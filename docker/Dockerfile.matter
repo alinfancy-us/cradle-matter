@@ -1,9 +1,8 @@
-# 使用乐鑫官方 ESP-Matter 镜像
-FROM espressif/esp-matter:latest
+# Official Espressif ESP-Matter release-v1.6 image
+FROM espressif/esp-matter:release-v1.6
 
 WORKDIR /workspace
 
-# 设置默认 Shell 为 bash
 SHELL ["/bin/bash", "-c"]
 
 CMD ["/bin/bash"]

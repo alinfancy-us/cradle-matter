@@ -14,7 +14,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 1. 深度清理磁盘，确保空间充足并配置 Swap 防止 OOM
+      # 1. Free disk space and configure swap to prevent OOM
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
         with:
@@ -25,36 +25,44 @@ jobs:
           large-packages: true
           swap-storage: true
 
-      # 2. 构建本地 Docker 镜像包
-      - name: Build Docker Builder
-        uses: docker/build-push-action@v5
+      # 2. Cache ccache to accelerate incremental builds
+      - name: Cache ccache
+        uses: actions/cache@v4
         with:
-          context: .
-          file: ./docker/Dockerfile.matter
-          load: true
-          tags: cradle-matter-builder:latest
+          path: .ccache
+          key: ${{ runner.os }}-ccache-${{ hashFiles('main/**', 'CMakeLists.txt', 'sdkconfig.defaults') }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-
 
-      # 3. 进入挂载的项目工程根目录编译，并配置 Git 信任目录
+      # 3. Build firmware using official esp-matter:release-v1.6 Docker container
       - name: Compile Cradle Matter Application
         run: |
           mkdir -p build_output
+          mkdir -p .ccache
           docker run --rm \
             -v ${{ github.workspace }}:/workspace \
-            -v ${{ github.workspace }}/build_output:/output \
+            -v ${{ github.workspace }}/.ccache:/root/.ccache \
             -w /workspace \
-            cradle-matter-builder:latest /bin/bash -c "
-              git config --global --add safe.directory /workspace && \
-              source \$IDF_PATH/export.sh && \
-              source \$ESP_MATTER_PATH/export.sh && \
-              cd /workspace && \
-              idf.py set-target esp32c6 && \
-              idf.py build -- -j2 && \
-              cp build/*.bin /output/ && \
-              cp build/bootloader/bootloader.bin /output/ && \
-              cp build/partition_table/partition-table.bin /output/
+            -e CCACHE_DIR=/root/.ccache \
+            espressif/esp-matter:release-v1.6 /bin/bash -c "
+              set -e
+              git config --global --add safe.directory /workspace
+              . /opt/espressif/esp-idf/export.sh
+              . /opt/espressif/esp-matter/export.sh
+              cd /workspace
+              if [ ! -d \"/workspace/build\" ]; then
+                echo \"[INFO] No existing build directory, setting target to esp32c6...\"
+                idf.py set-target esp32c6
+              else
+                echo \"[INFO] Existing build directory found, running incremental build...\"
+              fi
+              idf.py build -- -j2
+              cp build/*.bin /workspace/build_output/ 2>/dev/null || true
+              cp build/bootloader/bootloader.bin /workspace/build_output/ 2>/dev/null || true
+              cp build/partition_table/partition-table.bin /workspace/build_output/ 2>/dev/null || true
             "
 
-      # 4. 上传固件产物供下载
+      # 4. Upload firmware binaries as artifact
       - name: Upload Firmware Binaries
         uses: actions/upload-artifact@v4
         with:
