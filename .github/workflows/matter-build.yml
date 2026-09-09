@@ -62,6 +62,7 @@ jobs:
               source \$ESP_MATTER_PATH/export.sh && \
               export CCACHE_DIR=/root/.cache/ccache && \
               export IDF_CCACHE_ENABLE=1 && \
+              cd /workspace && \
               idf.py set-target esp32c6 && \
               idf.py build -- -j2 && \
               cp build/*.bin /output/ && \
