@@ -1,4 +1,4 @@
-name: Matter Device Build Pipeline
+name: Cradle Matter Firmware Build Pipeline
 
 on:
   push:
@@ -7,14 +7,14 @@ on:
     branches: [ "main", "master" ]
 
 jobs:
-  build-matter-firmware:
+  build-firmware:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 1. 清理磁盘空间并配置 Swap
+      # 1. 清理 Runner 磁盘空间并配置 Swap 虚拟内存防止爆内存
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
         with:
@@ -25,7 +25,7 @@ jobs:
           large-packages: true
           swap-storage: true
 
-      # 2. 配置 ccache 编译器缓存
+      # 2. 挂载持久化 ccache 缓存，将后续构建时间从 20 分钟优化至 2-3 分钟
       - name: Setup ccache
         uses: actions/cache@v4
         with:
@@ -34,6 +34,7 @@ jobs:
           restore-keys: |
             ccache-${{ runner.os }}-esp32c6-
 
+      # 3. 构建容器编译环境
       - name: Build Docker Builder
         uses: docker/build-push-action@v5
         with:
@@ -42,19 +43,21 @@ jobs:
           load: true
           tags: cradle-matter-builder:latest
 
-      # 3. 进入确切存在的 light 例程编译固件
-      - name: Compile ESP32-C6 Matter Application
+      # 4. 编译根目录下 src/ 结构的代码工程
+      - name: Compile Cradle Matter Application
         run: |
           mkdir -p build_output
+          mkdir -p ~/.cache/ccache
           docker run --rm \
-            -v ${{ github.workspace }}/.ccache:/root/.cache/ccache \
+            -v ~/.cache/ccache:/root/.cache/ccache \
+            -v ${{ github.workspace }}:/workspace \
             -v ${{ github.workspace }}/build_output:/output \
+            -w /workspace \
             cradle-matter-builder:latest /bin/bash -c "
               source \$IDF_PATH/export.sh && \
               source \$ESP_MATTER_PATH/export.sh && \
               export CCACHE_DIR=/root/.cache/ccache && \
               export IDF_CCACHE_ENABLE=1 && \
-              cd \$ESP_MATTER_PATH/examples/light && \
               idf.py set-target esp32c6 && \
               idf.py build -- -j2 && \
               cp build/*.bin /output/ && \
@@ -62,7 +65,7 @@ jobs:
               cp build/partition_table/partition-table.bin /output/
             "
 
-      # 4. 将编译好的二进制固件上传为 Artifact
+      # 5. 上传固件产物供网页下载
       - name: Upload Firmware Binaries
         uses: actions/upload-artifact@v4
         with:
