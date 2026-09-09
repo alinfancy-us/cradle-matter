@@ -1,29 +1,14 @@
-# 使用 Ubuntu 22.04 LTS 作为基础构建镜像
-FROM ubuntu:22.04
+# 使用乐鑫官方 ESP-Matter 构建环境镜像 (包含 ESP-IDF v5.2+ 及 Matter SDK)
+FROM espressif/esp-matter:latest
 
-ENV DEBIAN_FRONTEND=noninteractive
-
-# 安装 Matter SDK (connectedhomeip) 所需的基础系统依赖
-RUN apt-get update && apt-get install -y \
-    git \
-    gcc \
-    g++ \
-    pkg-config \
-    libssl-dev \
-    libdbus-1-dev \
-    libglib2.0-dev \
-    libavahi-client-dev \
-    ninja-build \
-    python3 \
-    python3-pip \
-    python3-venv \
-    unzip \
-    curl \
-    cmake \
-    && rm -rf /var/lib/apt/lists/*
-
-# 设置工作目录
 WORKDIR /workspace
 
-# 默认执行 shell
+# 预先拉取环境变量
+SHELL ["/bin/bash", "-c"]
+
+# 验证 IDF 和 Matter 环境变量
+RUN source /opt/esp/idf/export.sh && \
+    source /opt/esp/esp-matter/export.sh && \
+    idf.py --version
+
 CMD ["/bin/bash"]

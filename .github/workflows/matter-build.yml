@@ -7,19 +7,16 @@ on:
     branches: [ "main", "master" ]
 
 jobs:
-  build-docker-and-app:
+  build-matter-firmware:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
         with:
-          submodules: 'recursive' # 若后续引入 Project CHIP 作为 git submodule
+          submodules: 'recursive'
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build Docker Image
+      - name: Build Docker Builder
         uses: docker/build-push-action@v5
         with:
           context: .
@@ -27,6 +24,12 @@ jobs:
           load: true
           tags: cradle-matter-builder:latest
 
-      - name: Verify Environment inside Docker Container
+      - name: Compile ESP32-C6 Matter Application
         run: |
-          docker run --rm cradle-matter-builder:latest gcc --version
+          docker run --rm cradle-matter-builder:latest /bin/bash -c "
+            source /opt/esp/idf/export.sh && \
+            source /opt/esp/esp-matter/export.sh && \
+            cd /opt/esp/esp-matter/examples/light && \
+            idf.py set-target esp32c6 && \
+            idf.py build
+          "
