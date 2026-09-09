@@ -14,7 +14,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 释放磁盘空间（防止镜像太重爆磁盘）
+      # 1. Clean up runner disk space
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
         with:
@@ -25,6 +25,15 @@ jobs:
           large-packages: true
           swap-storage: true
 
+      # 2. Configure build cache
+      - name: Setup ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-esp32c6-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ runner.os }}-esp32c6-
+
       - name: Build Docker Builder
         uses: docker/build-push-action@v5
         with:
@@ -33,15 +42,18 @@ jobs:
           load: true
           tags: cradle-matter-builder:latest
 
+      # 3. Limit parallel jobs to -j2 to prevent memory stalls
       - name: Compile ESP32-C6 Matter Application
         run: |
-          docker run --rm cradle-matter-builder:latest /bin/bash -c "
-            source \$IDF_PATH/export.sh && \
-            source \$ESP_MATTER_PATH/export.sh && \
-            # 自动寻找 occupancy_sensor 或 light 示例路径并进入
-            EXAMPLE_PATH=\$(find \$ESP_MATTER_PATH/examples -maxdepth 2 -type d -name 'occupancy_sensor' -o -name 'light' | head -n 1) && \
-            echo \"Found example path: \$EXAMPLE_PATH\" && \
-            cd \$EXAMPLE_PATH && \
-            idf.py set-target esp32c6 && \
-            idf.py build
-          "
+          docker run --rm \
+            -v ${{ github.workspace }}/.ccache:/root/.cache/ccache \
+            cradle-matter-builder:latest /bin/bash -c "
+              source \$IDF_PATH/export.sh && \
+              source \$ESP_MATTER_PATH/export.sh && \
+              export CCACHE_DIR=/root/.cache/ccache && \
+              export IDF_CCACHE_ENABLE=1 && \
+              EXAMPLE_PATH=\$(find \$ESP_MATTER_PATH/examples -maxdepth 2 -type d -name 'occupancy_sensor' -o -name 'light' | head -n 1) && \
+              cd \$EXAMPLE_PATH && \
+              idf.py set-target esp32c6 && \
+              idf.py build -- -j2
+            "
