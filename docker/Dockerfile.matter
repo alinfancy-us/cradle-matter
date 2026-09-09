@@ -1,14 +1,9 @@
-# 使用乐鑫官方 ESP-Matter 构建环境镜像 (包含 ESP-IDF v5.2+ 及 Matter SDK)
+# 使用乐鑫官方 ESP-Matter 镜像
 FROM espressif/esp-matter:latest
 
 WORKDIR /workspace
 
-# 预先拉取环境变量
+# 设置默认 Shell 为 bash
 SHELL ["/bin/bash", "-c"]
-
-# 验证 IDF 和 Matter 环境变量
-RUN source /opt/esp/idf/export.sh && \
-    source /opt/esp/esp-matter/export.sh && \
-    idf.py --version
 
 CMD ["/bin/bash"]
