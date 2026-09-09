@@ -14,18 +14,16 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 1. 清理 Runner 磁盘空间并配置 Swap 虚拟内存防止爆内存
-      - name: Free Disk Space (Ubuntu)
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: false
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          swap-storage: true
+      # 1. 3秒极速清理 + 配置 4GB Swap 防止 OOM
+      - name: Fast Free Disk Space & Setup Swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+          sudo fallocate -l 4G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
 
-      # 2. 挂载持久化 ccache 缓存，将后续构建时间从 20 分钟优化至 2-3 分钟
+      # 2. 挂载持久化 ccache 缓存（加速 C++ 编译）
       - name: Setup ccache
         uses: actions/cache@v4
         with:
@@ -34,7 +32,11 @@ jobs:
           restore-keys: |
             ccache-${{ runner.os }}-esp32c6-
 
-      # 3. 构建容器编译环境
+      # 3. 初始化 Buildx
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # 4. 构建 Docker 镜像并使用 gha 镜像层缓存（加速 Docker 构建）
       - name: Build Docker Builder
         uses: docker/build-push-action@v5
         with:
@@ -42,8 +44,10 @@ jobs:
           file: ./docker/Dockerfile.matter
           load: true
           tags: cradle-matter-builder:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-      # 4. 编译根目录下 src/ 结构的代码工程
+      # 5. 编译根目录下 src/ 结构的代码工程
       - name: Compile Cradle Matter Application
         run: |
           mkdir -p build_output
@@ -65,7 +69,7 @@ jobs:
               cp build/partition_table/partition-table.bin /output/
             "
 
-      # 5. 上传固件产物供网页下载
+      # 6. 上传固件产物供网页下载
       - name: Upload Firmware Binaries
         uses: actions/upload-artifact@v4
         with:
