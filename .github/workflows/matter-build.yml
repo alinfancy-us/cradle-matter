@@ -14,7 +14,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 1. Clean up runner disk space
+      # 1. 清理磁盘空间并配置 Swap
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
         with:
@@ -25,7 +25,7 @@ jobs:
           large-packages: true
           swap-storage: true
 
-      # 2. Configure build cache
+      # 2. 配置 ccache 编译器缓存
       - name: Setup ccache
         uses: actions/cache@v4
         with:
@@ -42,18 +42,28 @@ jobs:
           load: true
           tags: cradle-matter-builder:latest
 
-      # 3. Limit parallel jobs to -j2 to prevent memory stalls
+      # 3. 指定确切路径编译 Occupancy Sensor 固件
       - name: Compile ESP32-C6 Matter Application
         run: |
           docker run --rm \
             -v ${{ github.workspace }}/.ccache:/root/.cache/ccache \
+            -v ${{ github.workspace }}/build_output:/output \
             cradle-matter-builder:latest /bin/bash -c "
               source \$IDF_PATH/export.sh && \
               source \$ESP_MATTER_PATH/export.sh && \
               export CCACHE_DIR=/root/.cache/ccache && \
               export IDF_CCACHE_ENABLE=1 && \
-              EXAMPLE_PATH=\$(find \$ESP_MATTER_PATH/examples -maxdepth 2 -type d -name 'occupancy_sensor' -o -name 'light' | head -n 1) && \
-              cd \$EXAMPLE_PATH && \
+              cd \$ESP_MATTER_PATH/examples/occupancy_sensor && \
               idf.py set-target esp32c6 && \
-              idf.py build -- -j2
+              idf.py build -- -j2 && \
+              cp build/*.bin /output/ && \
+              cp build/bootloader/bootloader.bin /output/ && \
+              cp build/partition_table/partition-table.bin /output/
             "
+
+      # 4. 将编译好的二进制固件上传为 Artifact
+      - name: Upload Firmware Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: cradle-matter-esp32c6-firmware
+          path: build_output/
