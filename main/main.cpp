@@ -5,8 +5,11 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
-#include <esp_matter.h>
+#if CONFIG_ENABLE_CHIP_SHELL
 #include <esp_matter_console.h>
+#endif
+
+#include <esp_matter.h>
 #include <esp_matter_ota.h>
 
 #include <driver/gpio.h>
