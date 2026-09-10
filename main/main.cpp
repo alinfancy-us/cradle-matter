@@ -339,7 +339,7 @@ extern "C" void app_main(void) {
 
     // 5. Initialize HLK-LD2410 UART and start radar parser task
     ld2410_uart_init();
-    xTaskCreate(ld2410_task, "ld2410_task", 4096, NULL, 5, NULL);
+    xTaskCreate(ld2410_task, "ld2410_task", 6144, NULL, 5, NULL);
 
     // 6. Start BOOT button monitor task (5s hold triggers factory reset)
     xTaskCreate(boot_button_task, "button_task", 2048, NULL, 4, NULL);
