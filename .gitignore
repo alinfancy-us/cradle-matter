@@ -1,0 +1,7 @@
+# Generated files and directories to ignore
+build/
+build_output/
+managed_components/
+sdkconfig
+sdkconfig.old
+.DS_Store
