@@ -2,6 +2,9 @@ name: Fetch esp-matter image
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fetch-image.yml'
 
 permissions:
   contents: write
@@ -26,17 +29,20 @@ jobs:
           docker pull espressif/esp-matter:release-v1.6
           docker save espressif/esp-matter:release-v1.6 | gzip > esp-matter.tar.gz
           ls -lh esp-matter.tar.gz
-          # GitHub release asset limit is 2GiB per file -> split
           split -b 1900M -d esp-matter.tar.gz esp-matter.tar.gz.part.
           ls -lh esp-matter.tar.gz.part.*
 
-      - name: Upload to GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: esp-matter-image-v1.6
-          name: esp-matter docker image (release-v1.6)
-          body: |
-            espressif/esp-matter:release-v1.6 docker image (docker save + gzip).
-            Reassemble locally: cat esp-matter.tar.gz.part.* > esp-matter.tar.gz
-            Then load: gunzip -c esp-matter.tar.gz | docker load
-          files: esp-matter.tar.gz.part.*
+      - name: Push image parts to transfer branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init transfer-repo
+          cd transfer-repo
+          git config user.name "ci-image-bot"
+          git config user.email "ci-bot@localhost"
+          git checkout --orphan image-transfer
+          cp ../esp-matter.tar.gz.part.* .
+          git add esp-matter.tar.gz.part.*
+          git commit -m "esp-matter docker image parts (temporary branch, safe to delete)"
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -f origin image-transfer
