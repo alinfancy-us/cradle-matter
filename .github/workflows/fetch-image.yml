@@ -1,0 +1,33 @@
+name: Fetch esp-matter image
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space (image is ~5.5GB)
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: false
+          swap-storage: true
+
+      - name: Pull and save image
+        run: |
+          docker pull espressif/esp-matter:release-v1.6
+          docker save espressif/esp-matter:release-v1.6 | gzip > esp-matter-release-v1.6.tar.gz
+          ls -lh esp-matter-release-v1.6.tar.gz
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp-matter-release-v1.6-image
+          path: esp-matter-release-v1.6.tar.gz
+          retention-days: 7
+          compression-level: 0
