@@ -23,18 +23,24 @@ using namespace esp_matter::cluster;
 using namespace chip::app::Clusters;
 
 // HLK-LD2410 UART GPIO configuration
+// Schematic v2.1: GPIO4 = LD_TX (radar output) -> MCU RX; GPIO5 = LD_RX (radar input) <- MCU TX
 #define LD2410_UART_NUM       UART_NUM_1
-#define LD2410_UART_TX_PIN    (GPIO_NUM_4)
-#define LD2410_UART_RX_PIN    (GPIO_NUM_5)
+#define LD2410_UART_TX_PIN    (GPIO_NUM_5)
+#define LD2410_UART_RX_PIN    (GPIO_NUM_4)
 #define LD2410_BUF_SIZE       (512)
+
+// LD2410 factory default is 256000, but the ESPHome demo on this board used
+// 115200 and the radar may have persisted that setting. Use 115200 to match
+// the known-working demo; change to 256000 if the radar was factory-reset.
+#define LD2410_BAUD_RATE      (115200)
 
 // Cradle occupancy detection parameters
 #define CRADLE_DISTANCE_FILTER_ENABLE 1       // 1: Enable distance filtering, 0: Rely on radar state only
 #define CRADLE_MAX_DISTANCE_CM        100     // Maximum effective distance for cradle (cm). Targets beyond this are ignored.
 #define CRADLE_UNOCCUPIED_DELAY_MS    5000    // Unoccupied debounce delay (ms). Keeps occupied state for 5s of no target.
 
-// ESP32-C6 BOOT button for Factory Reset (press & hold for 5 seconds)
-#define BOOT_BUTTON_GPIO              (GPIO_NUM_9)
+// Cradle PCB v2.1 USER1 button (GPIO14) for Factory Reset (press & hold for 5 seconds)
+#define USER_BUTTON_GPIO              (GPIO_NUM_14)
 
 // Occupancy sensor endpoint ID
 static uint16_t occupancy_endpoint_id = 0;
@@ -44,7 +50,7 @@ static uint16_t occupancy_endpoint_id = 0;
  */
 static void ld2410_uart_init(void) {
     const uart_config_t uart_config = {
-        .baud_rate = 256000, // HLK-LD2410 default baud rate: 256000
+        .baud_rate = LD2410_BAUD_RATE,
         .data_bits = UART_DATA_8_BITS,
         .parity    = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
@@ -270,11 +276,11 @@ static void ld2410_task(void *pvParameters) {
 }
 
 /**
- * @brief BOOT button monitor task (press and hold 5 seconds for Factory Reset)
+ * @brief USER1 button monitor task (press and hold 5 seconds for Factory Reset)
  */
-static void boot_button_task(void *pvParameters) {
+static void user_button_task(void *pvParameters) {
     gpio_config_t btn_cfg = {
-        .pin_bit_mask = (1ULL << BOOT_BUTTON_GPIO),
+        .pin_bit_mask = (1ULL << USER_BUTTON_GPIO),
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
@@ -286,13 +292,13 @@ static void boot_button_task(void *pvParameters) {
     bool is_pressed = false;
 
     while (1) {
-        if (gpio_get_level(BOOT_BUTTON_GPIO) == 0) { // Active low
+        if (gpio_get_level(USER_BUTTON_GPIO) == 0) { // Active low
             if (!is_pressed) {
                 is_pressed = true;
                 press_start_ms = esp_log_timestamp();
             } else {
                 if (esp_log_timestamp() - press_start_ms >= 5000) {
-                    ESP_LOGW(TAG, "Boot button held for 5s! Triggering Matter Factory Reset...");
+                    ESP_LOGW(TAG, "USER1 button held for 5s! Triggering Matter Factory Reset...");
                     esp_matter::factory_reset();
                     vTaskDelay(pdMS_TO_TICKS(1000));
                     esp_restart();
@@ -344,6 +350,6 @@ extern "C" void app_main(void) {
     ld2410_uart_init();
     xTaskCreate(ld2410_task, "ld2410_task", 6144, NULL, 5, NULL);
 
-    // 6. Start BOOT button monitor task (5s hold triggers factory reset)
-    xTaskCreate(boot_button_task, "button_task", 2048, NULL, 4, NULL);
+    // 6. Start USER1 button monitor task (5s hold triggers factory reset)
+    xTaskCreate(user_button_task, "button_task", 2048, NULL, 4, NULL);
 }
