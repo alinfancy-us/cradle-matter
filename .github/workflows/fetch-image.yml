@@ -3,6 +3,9 @@ name: Fetch esp-matter image
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -18,16 +21,22 @@ jobs:
           docker-images: false
           swap-storage: true
 
-      - name: Pull and save image
+      - name: Pull, save and split image
         run: |
           docker pull espressif/esp-matter:release-v1.6
-          docker save espressif/esp-matter:release-v1.6 | gzip > esp-matter-release-v1.6.tar.gz
-          ls -lh esp-matter-release-v1.6.tar.gz
+          docker save espressif/esp-matter:release-v1.6 | gzip > esp-matter.tar.gz
+          ls -lh esp-matter.tar.gz
+          # GitHub release asset limit is 2GiB per file -> split
+          split -b 1900M -d esp-matter.tar.gz esp-matter.tar.gz.part.
+          ls -lh esp-matter.tar.gz.part.*
 
-      - name: Upload image artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: esp-matter-release-v1.6-image
-          path: esp-matter-release-v1.6.tar.gz
-          retention-days: 7
-          compression-level: 0
+          tag_name: esp-matter-image-v1.6
+          name: esp-matter docker image (release-v1.6)
+          body: |
+            espressif/esp-matter:release-v1.6 docker image (docker save + gzip).
+            Reassemble locally: cat esp-matter.tar.gz.part.* > esp-matter.tar.gz
+            Then load: gunzip -c esp-matter.tar.gz | docker load
+          files: esp-matter.tar.gz.part.*
