@@ -330,12 +330,11 @@ extern "C" void app_main(void) {
 
     // 3. Create Occupancy Sensor Endpoint
     endpoint::occupancy_sensor::config_t occupancy_config = {};
-    // Matter 1.2+ requires at least one sensing feature flag on this cluster.
-    // LD2410 is a 24GHz radar, so declare the Radar feature + sensor type.
-    occupancy_config.occupancy_sensing.occupancy_sensor_type =
-        chip::to_underlying(OccupancySensing::OccupancySensorTypeEnum::kRadar);
-    occupancy_config.occupancy_sensing.occupancy_sensor_type_bitmap =
-        chip::to_underlying(OccupancySensing::OccupancySensorTypeBitmap::kRadar);
+    // Matter requires at least one sensing feature flag on this cluster, or the
+    // SDK asserts at boot. LD2410 is a 24GHz radar -> declare the Radar feature.
+    // NOTE: "Radar" only exists in the feature map; there is no kRadar in
+    // OccupancySensorTypeEnum/Bitmap (those are PIR/Ultrasonic/PhysicalContact),
+    // so we intentionally leave those optional attributes at their defaults.
     occupancy_config.occupancy_sensing.feature_flags =
         cluster::occupancy_sensing::feature::radar::get_id();
     endpoint_t *endpoint = endpoint::occupancy_sensor::create(node, &occupancy_config, ENDPOINT_FLAG_NONE, NULL);
