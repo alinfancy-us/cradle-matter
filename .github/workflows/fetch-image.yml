@@ -29,24 +29,22 @@ jobs:
           docker pull espressif/esp-matter:release-v1.6
           docker save espressif/esp-matter:release-v1.6 | gzip > esp-matter.tar.gz
           ls -lh esp-matter.tar.gz
-          split -b 1900M -d esp-matter.tar.gz esp-matter.tar.gz.part.
-          ls -lh esp-matter.tar.gz.part.*
+          # GitHub hard-rejects any single file >100MB (GH001). Use 90MB parts.
+          split -b 90M -d esp-matter.tar.gz esp-matter.tar.gz.part.
+          ls -lh esp-matter.tar.gz.part.* | head -3
+          echo "total parts: $(ls esp-matter.tar.gz.part.* | wc -l)"
 
       - name: Push image parts to transfer branch
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git init transfer-repo
+          git init -b image-transfer transfer-repo
           cd transfer-repo
           git config user.name "ci-image-bot"
           git config user.email "ci-bot@localhost"
-          git checkout --orphan image-transfer
+          git config http.postBuffer 524288000
           cp ../esp-matter.tar.gz.part.* .
           git add esp-matter.tar.gz.part.*
           git commit -m "esp-matter docker image parts (temporary branch, safe to delete)"
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push -f origin image-transfer
-# retrigger 1796651509
-# retrigger 1796652811
-# retrigger 1796654120
-# retrigger 1796655427
