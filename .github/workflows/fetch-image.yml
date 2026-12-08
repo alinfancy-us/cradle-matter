@@ -24,27 +24,29 @@ jobs:
           docker-images: false
           swap-storage: true
 
-      - name: Pull, save and split image
+      - name: Pull, save, compress and split image
         run: |
           docker pull espressif/esp-matter:release-v1.6
-          docker save espressif/esp-matter:release-v1.6 | gzip > esp-matter.tar.gz
+          docker save espressif/esp-matter:release-v1.6 | gzip -1 > esp-matter.tar.gz
           ls -lh esp-matter.tar.gz
-          # GitHub hard-rejects any single file >100MB (GH001). Use 90MB parts.
-          split -b 90M -d esp-matter.tar.gz esp-matter.tar.gz.part.
-          ls -lh esp-matter.tar.gz.part.* | head -3
+          # GitHub Release allows up to 2GB per asset (unlike git push's 100MB limit),
+          # so 1500MB parts keep it to 2-3 files for easy manual download.
+          split -b 1500M -d esp-matter.tar.gz esp-matter.tar.gz.part.
+          ls -lh esp-matter.tar.gz.part.*
           echo "total parts: $(ls esp-matter.tar.gz.part.* | wc -l)"
+          sha256sum esp-matter.tar.gz esp-matter.tar.gz.part.* > SHA256SUMS
+          cat SHA256SUMS
 
-      - name: Push image parts to transfer branch
+      - name: Publish parts as Release assets
         env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git init -b image-transfer transfer-repo
-          cd transfer-repo
-          git config user.name "ci-image-bot"
-          git config user.email "ci-bot@localhost"
-          git config http.postBuffer 524288000
-          cp ../esp-matter.tar.gz.part.* .
-          git add esp-matter.tar.gz.part.*
-          git commit -m "esp-matter docker image parts (temporary branch, safe to delete)"
-          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push -f origin image-transfer
+          TAG="esp-matter-image"
+          # Clean up a previous transfer release so re-runs are idempotent.
+          gh release delete "$TAG" --yes --cleanup-tag --repo "${{ github.repository }}" 2>/dev/null || true
+          gh release create "$TAG" \
+            --repo "${{ github.repository }}" \
+            --title "esp-matter 1.6 docker image (transfer only)" \
+            --notes "Temporary transfer assets. Download all .part files, verify against SHA256SUMS, merge, then docker load. Safe to delete after use." \
+            esp-matter.tar.gz.part.* SHA256SUMS
+          gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name'
